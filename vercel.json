@@ -5,9 +5,46 @@
   "outputDirectory": "client/dist",
   "rewrites": [
     {
-      "source": "/((?!api/|assets/).*)",
+      "source": "/api/:path*",
+      "destination": "/api/index?__rb_path=:path*"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/signup",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/verify",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/map",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/item/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/match/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/matches",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/profile",
       "destination": "/index.html"
     }
   ],
-  "framework": "vite"
+  "framework": "vite",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30
+    }
+  }
 }
