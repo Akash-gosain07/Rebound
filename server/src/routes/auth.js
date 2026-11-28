@@ -23,6 +23,7 @@ router.post('/signup',otpLimiter,async(req,res)=>{
  try{const {fullName,password,phone}=req.body;const email=emailOf(req.body.email);
  if(typeof fullName!=='string'||!fullName.trim()||fullName.length>100||!/^\S+@\S+\.\S+$/.test(email)||email.length>254||typeof password!=='string'||password.length<8||Buffer.byteLength(password)>72||typeof phone!=='string'||phone.length>30)return res.status(400).json({message:'Enter valid details and a password of at least eight characters'});
  if(await User.exists({email}))return res.status(409).json({message:'Email already registered. Sign in to continue.'});
+ if((process.env.NODE_ENV==='production'||process.env.VERCEL)&&(!process.env.JWT_SECRET||process.env.JWT_SECRET.length<32))return res.status(503).json({message:'Account service temporarily unavailable. Please contact support.'});
  const user=await User.create({userId:generateUserId(),fullName:fullName.trim(),email,passwordHash:await bcrypt.hash(password,10),phone,authProvider:'email',isVerified:false});
  try{await sendCode(user);}catch(e){console.error('Verification delivery failed');return res.status(201).json({token:signToken(user),user:publicUser(user),deliveryPending:true});}
  return res.status(201).json({token:signToken(user),user:publicUser(user)});
