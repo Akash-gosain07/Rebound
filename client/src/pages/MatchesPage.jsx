@@ -10,17 +10,27 @@ export default function MatchesPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const load = async () => {
+    let active=true,pending=false;
+    const controller=new AbortController();
+    const load = async (silent=false) => {
+      if(!active||pending||(silent&&document.visibilityState==='hidden'))return;
+      pending=true;
       try {
-        const data = await apiRequest('/api/matches/my');
-        setMatches(data.matches || []);
+        const data = await apiRequest('/api/matches/my',{signal:controller.signal});
+        if(active)setMatches(data.matches || []);
       } catch (err) {
-        pushToast({ type: 'error', message: err.message });
+        if(active&&!silent)pushToast({ type: 'error', message: err.message });
       } finally {
-        setLoading(false);
+        pending=false;
+        if(active)setLoading(false);
       }
     };
     load();
+    const refresh=()=>load(true);
+    const poll=setInterval(refresh,10000);
+    window.addEventListener('focus',refresh);
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>{active=false;controller.abort();clearInterval(poll);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
   }, [pushToast]);
 
   return (
