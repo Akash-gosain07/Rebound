@@ -151,9 +151,12 @@ export default function MapPage() {
   }, [setCenter]);
 
   useEffect(() => {
-    let active=true;
-    const load = async () => {
-      setLoading(true);
+    let active=true, pending=false;
+    const controller=new AbortController();
+    setLoading(true);
+    const load = async (silent=false) => {
+      if(!active||pending||(silent&&document.visibilityState==='hidden'))return;
+      pending=true;
       try {
         const params = new URLSearchParams();
         if (type) params.set('type', type);
@@ -164,40 +167,53 @@ export default function MapPage() {
         }
         if (category && category !== 'all') params.set('category', category);
         if (search) params.set('q', search);
-        const data = await apiRequest(`/api/items?${params.toString()}`);
+        const data = await apiRequest(`/api/items?${params.toString()}`, {signal:controller.signal});
         if(active)setItems(data.items || []);
       } catch (err) {
-        if(!active)return;
+        if(!active||silent)return;
         pushToast({ type: 'error', message: err.message });
       } finally {
+        pending=false;
         if(active)setLoading(false);
       }
     };
-    const timer=setTimeout(load,250);
-    return ()=>{active=false;clearTimeout(timer);};
+    const timer=setTimeout(()=>load(),250);
+    const refresh=()=>load(true);
+    const poll=setInterval(refresh,10000);
+    window.addEventListener('focus',refresh);
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>{active=false;controller.abort();clearTimeout(timer);clearInterval(poll);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
   }, [center, radius, type, category, search, pushToast]);
 
   // Load user's submitted items AND active meetups when menu opens
   useEffect(() => {
-    const loadMenuData = async () => {
-      if (!showMenu || !user) return;
-      setLoadingUserItems(true);
+    if(!showMenu||!user)return;
+    let active=true,pending=false;
+    const loadMenuData = async (silent=false) => {
+      if(!active||pending||(silent&&document.visibilityState==='hidden'))return;
+      pending=true;
+      if(!silent)setLoadingUserItems(true);
       try {
         // Fetch User Items (Reported by me)
         const itemsData = await apiRequest('/api/items/reported');
-        setUserItems(itemsData.items || []);
+        if(active)setUserItems(itemsData.items || []);
 
         // Fetch Active Meetups [NEW]
         const meetupsData = await apiRequest('/api/matches/active');
-        setActiveMeetups(meetupsData.meetups || []);
+        if(active)setActiveMeetups(meetupsData.meetups || []);
 
       } catch (err) {
         console.error('Failed to load menu data:', err);
       } finally {
-        setLoadingUserItems(false);
+        pending=false;
+        if(active)setLoadingUserItems(false);
       }
     };
     loadMenuData();
+    const refresh=()=>loadMenuData(true);
+    const poll=setInterval(refresh,10000);
+    window.addEventListener('focus',refresh);
+    return ()=>{active=false;clearInterval(poll);window.removeEventListener('focus',refresh);};
   }, [showMenu, user, pushToast]);
 
   const handleReport = async (e) => {
@@ -252,7 +268,7 @@ export default function MapPage() {
         petDetails: { breed: '', identicalMark: '', petName: '', allergicTo: '' }
       });
       setSelectedPhoto(null);
-      setItems((prev) => [data.item, ...prev]);
+      setItems((prev) => [data.item, ...prev.filter(item=>item._id!==data.item._id)]);
     } catch (err) {
       pushToast({ type: 'error', message: err.message });
     }
