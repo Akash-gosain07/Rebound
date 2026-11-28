@@ -1,19 +1,23 @@
 import { create } from 'zustand';
 
 export const useAuthStore = create((set) => ({
-  user: null,
+  user: (()=>{try{return JSON.parse(sessionStorage.getItem('rebound_user')||'null')}catch{return null}})(),
   token: sessionStorage.getItem('rebound_token') || null,
   isGuest: false,
   setAuth: ({ user, token }) => {
     if (token) {
       sessionStorage.setItem('rebound_token', token);
+      sessionStorage.setItem('rebound_user', JSON.stringify(user));
     }
     set({ user, token, isGuest: false });
   },
   continueAsGuest: () => {
+    sessionStorage.removeItem('rebound_token');
+    sessionStorage.removeItem('rebound_user');
     set({ user: null, token: null, isGuest: true });
   },
   logout: () => {
+    sessionStorage.removeItem('rebound_user');
     sessionStorage.removeItem('rebound_token');
     set({ user: null, token: null, isGuest: false });
   },
