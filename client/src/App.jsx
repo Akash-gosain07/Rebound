@@ -2,6 +2,7 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect } from 'react';
 import { useAuthStore, useToastStore } from './store';
+import {apiRequest} from './apiClient';
 import ThemeToggle from './components/ThemeToggle';
 import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
@@ -15,7 +16,7 @@ import MatchesPage from './pages/MatchesPage.jsx';
 function ProtectedRoute({ children, allowGuest = false }) {
   const token = useAuthStore((s) => s.token);
   const isGuest = useAuthStore((s) => s.isGuest);
-  if (!token && !(allowGuest && isGuest)) return <Navigate to="/login" replace />;
+  if (!token && !allowGuest) return <Navigate to="/login" replace />;
   return children;
 }
 
@@ -110,7 +111,7 @@ function AnimatedRoutes() {
         <Route
           path="/item/:id"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowGuest>
               <motion.div variants={pageVariants} initial="initial" animate="animate" exit="exit">
                 <ItemDetailPage />
               </motion.div>
@@ -156,6 +157,7 @@ function AnimatedRoutes() {
 }
 
 export default function App() {
+  useEffect(()=>{const {token,setAuth,logout}=useAuthStore.getState();if(token)apiRequest('/api/auth/me',{token}).then(({user})=>{if(useAuthStore.getState().token===token)setAuth({user,token});}).catch(e=>{if(e.status===401&&useAuthStore.getState().token===token)logout();});},[]);
   // Initialize theme from localStorage on app load
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme');
