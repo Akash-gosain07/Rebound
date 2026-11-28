@@ -566,7 +566,7 @@ export default function MatchPage() {
           )}
         </div>
       </div>
-      <MatchChat status="active" />
+      <MatchChat matchId={matchId} status={match.status === "RECOVERED" ? "closed" : "active"} />
     </div >
   );
 }
