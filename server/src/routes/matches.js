@@ -13,6 +13,10 @@ import * as otpService from '../services/otpService.js';
 import * as meetupService from '../services/meetupService.js';
 
 const router = express.Router();
+router.use('/:matchId',(req,res,next)=>{
+ if(['my','active'].includes(req.params.matchId))return next();
+ return authRequired(req,res,async()=>{try{const match=await Match.findOne({matchId:req.params.matchId}).select('owner finder');if(!match)return res.status(404).json({message:'Match not found'});if(![String(match.owner),String(match.finder)].includes(String(req.user._id)))return res.status(403).json({message:'Not a participant'});next();}catch(e){next(e);}});
+});
 
 router.post('/', authRequired, async (req, res) => {
   try {
@@ -20,6 +24,10 @@ router.post('/', authRequired, async (req, res) => {
     const item = await Item.findById(itemId);
     if (!item) return res.status(404).json({ message: 'Item not found' });
 
+    if(String(item.reportedBy)===String(req.user._id))return res.status(400).json({message:'You cannot claim your own report'});
+    if(item.status!=='ACTIVE')return res.status(409).json({message:'Report is no longer active'});
+    const prior=await Match.findOne({item:item._id,$or:[{owner:req.user._id},{finder:req.user._id}],status:{$ne:'RECOVERED'}});
+    if(prior)return res.json({match:prior});
     // Infer roles: for a found item, viewer is owner; for lost item, viewer is finder
     const owner = item.type.toLowerCase() === 'found' ? req.user._id : item.reportedBy;
     const finder = item.type.toLowerCase() === 'found' ? item.reportedBy : req.user._id;
@@ -90,7 +98,7 @@ router.get('/active', authRequired, async (req, res) => {
 
 router.get('/:matchId', authRequired, async (req, res) => {
   try {
-    const match = await Match.findOne({ matchId: req.params.matchId }).populate('item owner finder');
+    const match = await Match.findOne({ matchId: req.params.matchId }).populate('item').populate('owner finder','userId fullName isVerified points rating');
     if (!match) return res.status(404).json({ message: 'Match not found' });
 
     // STRICT DATA ISOLATION: Ensure requestor is part of the match
@@ -104,7 +112,10 @@ router.get('/:matchId', authRequired, async (req, res) => {
 
     const myRole = userId === ownerId ? 'OWNER' : 'FINDER';
 
-    return res.json({ match, myRole });
+    const safeMatch=match.toObject();
+    if(safeMatch.ownerOTP)delete safeMatch.ownerOTP.code;
+    if(safeMatch.finderOTP)delete safeMatch.finderOTP.code;
+    return res.json({match:safeMatch,myRole});
   } catch (err) {
     console.error(err);
     return res.status(500).json({ message: 'Failed to fetch match' });
