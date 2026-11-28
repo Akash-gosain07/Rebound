@@ -9,7 +9,7 @@ export default function LoginPage(){
  const navigate=useNavigate(), setAuth=useAuthStore(s=>s.setAuth), guest=useAuthStore(s=>s.continueAsGuest);
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  function browse(){guest();navigate('/map');}
- async function login(e){e.preventDefault();setBusy(true);setError('');try{const data=await apiRequest('/api/auth/login',{method:'POST',body:{email,password}});setAuth(data);navigate('/map');}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function login(e){e.preventDefault();setBusy(true);setError('');try{const data=await apiRequest('/api/auth/login',{method:'POST',body:{email,password}});setAuth(data);navigate(data.user.isVerified?'/map':'/verify',{state:{email:data.user.email}});}catch(e){setError(e.message);}finally{setBusy(false);}}
  useEffect(()=>{const id=import.meta.env.VITE_GOOGLE_CLIENT_ID;if(!id)return;const timer=setInterval(()=>{if(!window.google?.accounts?.id)return;clearInterval(timer);window.google.accounts.id.initialize({client_id:id,callback:async({credential})=>{try{setAuth(await apiRequest('/api/auth/google',{method:'POST',body:{idToken:credential}}));navigate('/map');}catch(e){setError(e.message);}}});const el=document.getElementById('rb-google');if(el)window.google.accounts.id.renderButton(el,{theme:'outline',size:'large'});},300);return()=>clearInterval(timer);},[navigate,setAuth]);
  return <div className="rb-home">
  <header className="rb-header"><Link to="/" className="rb-logo"><span><Compass size={24}/></span>rebound<b>.</b></Link><button onClick={browse} className="rb-link">Explore the map <ArrowRight size={16}/></button></header>
