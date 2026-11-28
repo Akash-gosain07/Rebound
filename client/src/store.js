@@ -3,7 +3,7 @@ import { create } from 'zustand';
 export const useAuthStore = create((set) => ({
   user: (()=>{try{return JSON.parse(sessionStorage.getItem('rebound_user')||'null')}catch{return null}})(),
   token: sessionStorage.getItem('rebound_token') || null,
-  isGuest: false,
+  isGuest: !sessionStorage.getItem('rebound_token'),
   setAuth: ({ user, token }) => {
     if (token) {
       sessionStorage.setItem('rebound_token', token);
