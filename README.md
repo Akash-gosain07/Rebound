@@ -1,5 +1,7 @@
 # Rebound - Lost & Found Platform
 
+**Live application:** [rebound-tau-dun.vercel.app](https://rebound-tau-dun.vercel.app/)
+
 Rebound is a smart Lost & Found platform designed to reconnect people with their lost belongings efficiently and securely. It bridges the gap between those who lose items and those who find them through a modern, user-friendly interface with advanced verification and safety features.
 
 ## 🚀 Key Features
@@ -40,14 +42,14 @@ rebound/
 ## 🏁 Getting Started
 
 ### Prerequisites
-- Node.js (v18+)
+- Node.js (v22.x)
 - MongoDB (running locally or cloud URI)
 
 ### Installation
 
 1.  **Clone the repository**:
     ```bash
-    git clone https://github.com/yourusername/rebound.git
+    git clone https://github.com/Akash-gosain07/Rebound.git
     cd rebound
     ```
 
