@@ -20,6 +20,7 @@ router.use('/:matchId',(req,res,next)=>{
 
 router.post('/', authRequired, async (req, res) => {
   try {
+    if(!req.user.isVerified)return res.status(403).json({message:'Verify your email before claiming items'});
     const { itemId } = req.body;
     const item = await Item.findById(itemId);
     if (!item) return res.status(404).json({ message: 'Item not found' });
@@ -275,118 +276,12 @@ router.get('/:matchId/otp/status', authRequired, async (req, res) => {
 });
 
 // Legacy OTP endpoints (keeping for backward compatibility)
-router.post('/:matchId/send-otp', authRequired, otpLimiter, async (req, res) => {
-  try {
-    const match = await Match.findOne({ matchId: req.params.matchId });
-    if (!match) return res.status(404).json({ message: 'Match not found' });
-
-    const { code: ownerCode, otpHash: ownerHash } = await createHashedOtp();
-    const { code: finderCode, otpHash: finderHash } = await createHashedOtp();
-
-    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
-
-    await OtpSession.create({ user: match.owner, match: match._id, purpose: 'match-owner', otpHash: ownerHash, expiresAt });
-    await OtpSession.create({ user: match.finder, match: match._id, purpose: 'match-finder', otpHash: finderHash, expiresAt });
-
-    match.status = 'OTP_SENT';
-    await match.save();
-
-    return res.json({
-      message: 'OTP generated',
-      ownerOtpDev: ownerCode,
-      finderOtpDev: finderCode,
-      expiresAt,
-    });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ message: 'Failed to send OTP' });
-  }
-});
-
-router.post('/:matchId/verify-owner', authRequired, otpLimiter, async (req, res) => {
-  try {
-    const { otp } = req.body;
-    const match = await Match.findOne({ matchId: req.params.matchId });
-    if (!match) return res.status(404).json({ message: 'Match not found' });
-
-    const session = await OtpSession.findOne({
-      match: match._id,
-      user: match.owner,
-      purpose: 'match-owner',
-      consumed: false,
-    }).sort({ createdAt: -1 });
-
-    if (!session) return res.status(400).json({ message: 'OTP not found' });
-    if (session.expiresAt < new Date()) return res.status(400).json({ message: 'OTP expired' });
-
-    const ok = await verifyOtp(otp, session.otpHash);
-    if (!ok) return res.status(400).json({ message: 'Invalid OTP' });
-
-    session.consumed = true;
-    await session.save();
-
-    match.ownerVerified = true;
-    if (match.ownerVerified && match.finderVerified) {
-      match.status = 'VERIFIED';
-    }
-    match.statusHistory.push({
-      status: match.status,
-      changedBy: req.user._id,
-      note: 'Owner verified via OTP'
-    });
-    await match.save();
-
-    return res.json({ message: 'Owner verified', match });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ message: 'Failed to verify owner OTP' });
-  }
-});
-
-router.post('/:matchId/verify-finder', authRequired, otpLimiter, async (req, res) => {
-  try {
-    const { otp } = req.body;
-    const match = await Match.findOne({ matchId: req.params.matchId });
-    if (!match) return res.status(404).json({ message: 'Match not found' });
-
-    const session = await OtpSession.findOne({
-      match: match._id,
-      user: match.finder,
-      purpose: 'match-finder',
-      consumed: false,
-    }).sort({ createdAt: -1 });
-
-    if (!session) return res.status(400).json({ message: 'OTP not found' });
-    if (session.expiresAt < new Date()) return res.status(400).json({ message: 'OTP expired' });
-
-    const ok = await verifyOtp(otp, session.otpHash);
-    if (!ok) return res.status(400).json({ message: 'Invalid OTP' });
-
-    session.consumed = true;
-    await session.save();
-
-    match.finderVerified = true;
-    if (match.ownerVerified && match.finderVerified) {
-      match.status = 'VERIFIED';
-    }
-    match.statusHistory.push({
-      status: match.status,
-      changedBy: req.user._id,
-      note: 'Finder verified via OTP'
-    });
-    await match.save();
-
-    return res.json({ message: 'Finder verified', match });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ message: 'Failed to verify finder OTP' });
-  }
-});
-
+// Legacy dual-OTP routes retired; use owner-generated code and finder verification.
 router.post('/:matchId/recovered', authRequired, async (req, res) => {
   try {
     const match = await Match.findOne({ matchId: req.params.matchId }).populate('item');
     if (!match) return res.status(404).json({ message: 'Match not found' });
+    if (String(match.owner)!==String(req.user._id) && String(match.finder)!==String(req.user._id)) return res.status(403).json({message:'Not a participant'});
     if (match.status !== 'VERIFIED') {
       return res.status(400).json({ message: 'Match not verified yet' });
     }
@@ -411,7 +306,7 @@ router.post('/:matchId/recovered', authRequired, async (req, res) => {
     if (match.item) {
       await Item.findByIdAndUpdate(match.item._id, {
         status: 'CLAIMED', // Use CLAIMED to indicate it's been taken
-        claimedBy: match.finder // Assign ownership to finder (or whoever claimed it)
+        claimedBy: match.owner
       });
     }
 
