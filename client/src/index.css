@@ -7,15 +7,15 @@
 
 @layer base {
   :root {
-    --background: #f3f7fb;
+    --background: #f5f5ef;
     --background-gradient-start: #ffffff;
     --background-gradient-end: #ecf7fb;
     --surface: #ffffff;
     --text-primary: #081120;
     --text-secondary: #607089;
     --border: #d7e3ee;
-    --primary: #0891b2;
-    --primary-dark: #0f766e;
+    --primary: #236650;
+    --primary-dark: #174b3c;
     --primary-light: #67e8f9;
     --secondary: #e8eef5;
     --secondary-dark: #d9e3ee;
@@ -62,7 +62,7 @@
   }
 
   .bg-gradient-app {
-    background: linear-gradient(135deg, var(--background-gradient-start) 0%, var(--background-gradient-end) 100%);
+    background: var(--background);
   }
 
   h1,
