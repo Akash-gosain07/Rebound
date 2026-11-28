@@ -30,7 +30,7 @@ export function TrackingModal({ matchId, onClose }) {
         setLoading(true);
         try {
             // New enhanced OTP verification
-            const res = await apiRequest(`/api/matches/${matchId}/otp/verify`, 'POST', { otp });
+            const res = await apiRequest(`/api/matches/${matchId}/otp/verify`, {method:'POST',body:{otp}});
             pushToast({ type: 'success', message: 'OTP Verified! 🎉' });
             fetchStatus();
             setOtp('');
@@ -44,7 +44,7 @@ export function TrackingModal({ matchId, onClose }) {
     const handleGenerateOTP = async () => {
         setLoading(true);
         try {
-            await apiRequest(`/api/matches/${matchId}/otp/generate`, 'POST');
+            await apiRequest(`/api/matches/${matchId}/otp/generate`, {method:'POST'});
             pushToast({ type: 'success', message: 'OTPs Generated!' });
             fetchStatus();
         } catch (err) {

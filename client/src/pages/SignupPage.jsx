@@ -22,9 +22,7 @@ export default function SignupPage() {
         body: { fullName, email, phone, password },
       });
       setAuth({ user: data.user, token: data.token });
-      pushToast({ type: 'success', message: 'Account created. Verify your phone via OTP.' });
-      // For demo we surface OTP in console
-      if (data.devOtp) console.log('Signup OTP (dev only):', data.devOtp);
+      pushToast({type:data.deliveryPending?'error':'success',message:data.deliveryPending?'Account created. Email unavailable; use resend to retry.':'Check your email for a verification code.'});
       navigate('/verify', { state: { email } });
     } catch (err) {
       pushToast({ type: 'error', message: err.message });
@@ -76,6 +74,9 @@ export default function SignupPage() {
             <label className="text-sm font-medium text-slate-700">Password</label>
             <input
               type="password"
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

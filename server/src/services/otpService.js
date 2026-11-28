@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import {randomInt} from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { Match } from '../models/Match.js';
 import { emitToUser, emitToMatch } from '../config/socket.js';
@@ -20,7 +21,7 @@ function createTransport() {
 }
 
 function generateOtp() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return randomInt(100000,1000000).toString();
 }
 
 export async function sendOtpToFinder(match) {
@@ -63,6 +64,7 @@ export const generateOTPPair = async (matchId, userId) => {
     throw new Error('Only the owner can generate the verification code');
   }
 
+  if(!match.meetLocation?.isLocked||!['REQUESTED','MATCHED','OTP_SENT'].includes(match.status)||match.handoverType!=='DIRECT')throw new Error('Confirm a public meetup before generating a code');
   // Generate ONE unique OTP
   const ownerOTPCode = generateOtp();
 
@@ -116,6 +118,7 @@ export const verifyCrossOTP = async (matchId, userId, enteredOTP) => {
     throw new Error('Only the finder can verify the verification code');
   }
 
+  if(match.status!=='OTP_SENT'||!match.meetLocation?.isLocked||typeof enteredOTP!=='string'||!/^\d{6}$/.test(enteredOTP))throw new Error('Invalid or inactive verification code');
   // Check if OTP is generated
   if (!match.ownerOTP?.generated) {
     throw new Error('Verification code not generated yet');
@@ -135,6 +138,8 @@ export const verifyCrossOTP = async (matchId, userId, enteredOTP) => {
   }
 
   // Mark match as verified
+  match.ownerOTP.code = undefined;
+  match.ownerOTP.generated = false;
   match.ownerVerified = true;
   match.finderVerified = true;
   match.status = 'VERIFIED';

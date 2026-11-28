@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { apiRequest } from '../apiClient';
+import { apiRequest, API_BASE_URL, photoSrc } from '../apiClient';
 import { useAuthStore, useMapStore, useToastStore } from '../store';
 import { TrackingModal } from '../components/TrackingModal';
 
@@ -151,6 +151,7 @@ export default function MapPage() {
   }, [setCenter]);
 
   useEffect(() => {
+    let active=true;
     const load = async () => {
       setLoading(true);
       try {
@@ -164,14 +165,16 @@ export default function MapPage() {
         if (category && category !== 'all') params.set('category', category);
         if (search) params.set('q', search);
         const data = await apiRequest(`/api/items?${params.toString()}`);
-        setItems(data.items || []);
+        if(active)setItems(data.items || []);
       } catch (err) {
+        if(!active)return;
         pushToast({ type: 'error', message: err.message });
       } finally {
-        setLoading(false);
+        if(active)setLoading(false);
       }
     };
-    load();
+    const timer=setTimeout(load,250);
+    return ()=>{active=false;clearTimeout(timer);};
   }, [center, radius, type, category, search, pushToast]);
 
   // Load user's submitted items AND active meetups when menu opens
@@ -199,6 +202,9 @@ export default function MapPage() {
 
   const handleReport = async (e) => {
     e.preventDefault();
+    if (!user) { navigate('/login'); return; }
+    if(!user.isVerified){navigate('/verify',{state:{email:user.email}});return;}
+    if (selectedPhoto?.size > 3 * 1024 * 1024) { pushToast({type:'error',message:'Choose an image smaller than 3 MB.'}); return; }
     if (!selectedLocation) {
       pushToast({ type: 'error', message: 'Click on the map to choose a spot first.' });
       return;
@@ -225,7 +231,7 @@ export default function MapPage() {
         formData.append('photo', selectedPhoto);
       }
 
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || ''}/api/items`, {
+      const res = await fetch(`${API_BASE_URL}/api/items`, {
         method: 'POST',
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -264,10 +270,10 @@ export default function MapPage() {
     }
   };
 
-  const primaryAreaLabel = 'Campus Area';
+  const primaryAreaLabel = userLocation ? 'Around your location' : 'Selected map area';
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-gradient-app">
+    <div className="min-h-screen flex flex-col md:flex-row bg-background">
       <div className="md:flex-1 h-[60vh] md:h-screen relative flex items-stretch justify-center px-3 pt-3 md:px-4 md:pt-4">
         {/* Hamburger Button - Fully visible on the left */}
         <button
@@ -277,7 +283,7 @@ export default function MapPage() {
           ≡
         </button>
 
-        <div className="w-full h-full max-w-4xl rounded-3xl overflow-hidden shadow-2xl bg-white/40 dark:bg-slate-900/40 relative border border-white/20 dark:border-white/5 ring-1 ring-white/30 dark:ring-white/5 backdrop-blur-2xl">
+        <div className="w-full h-full rounded-xl overflow-hidden bg-surface relative border border-border">
           <MapContainer
             center={[center.lat, center.lng]}
             zoom={14}
@@ -315,7 +321,7 @@ export default function MapPage() {
               <Marker
                 key={item._id}
                 position={[item.location.coordinates[1], item.location.coordinates[0]]}
-                icon={createCategoryIcon(item.category, item.type)}
+                icon={createCategoryIcon(item.category, item.type.toLowerCase())}
               >
                 <Popup>
                   <div className="space-y-1 text-xs">
@@ -408,17 +414,17 @@ export default function MapPage() {
                 >
                   <div className="flex items-center gap-2">
                     <div
-                      className={`w-7 h-7 rounded-xl flex items-center justify-center text-[11px] font-semibold text-white shadow-sm ${item.type === 'lost'
+                      className={`w-7 h-7 rounded-xl flex items-center justify-center text-[11px] font-semibold text-white shadow-sm ${item.type?.toLowerCase() === 'lost'
                         ? 'bg-gradient-to-br from-rose-400 to-rose-600'
                         : 'bg-gradient-to-br from-emerald-400 to-emerald-600'
                         }`}
                     >
-                      {item.type === 'lost' ? '?' : '!'}
+                      {item.type?.toLowerCase() === 'lost' ? '?' : '!'}
                     </div>
                     <div>
                       <div className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[140px]">{item.title}</div>
                       <div className="text-[10px] text-slate-500 truncate max-w-[160px]">
-                        {item.location?.address || 'Bhubaneswar vicinity'}
+                        {item.location?.address || 'Location not specified'}
                       </div>
                     </div>
                   </div>
@@ -430,11 +436,11 @@ export default function MapPage() {
         </div>
       </div>
 
-      <div className="hidden md:flex md:w-[400px] border-t md:border-t-0 md:border-l border-white/20 dark:border-white/5 bg-white/60 dark:bg-slate-900/60 backdrop-blur-2xl flex-col h-[40vh] md:h-screen shadow-2xl z-10 relative">
+      <div className="flex md:w-[400px] border-t md:border-t-0 md:border-l border-border bg-surface flex-col min-h-[40vh] md:h-screen z-10 relative">
         <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
           <div>
             <div className="text-xs uppercase tracking-[0.2em] text-slate-500">Nearby items</div>
-            <div className="text-sm text-slate-700 font-medium">Live map</div>
+            <div className="text-xl font-semibold text-text-primary">Find &amp; return</div>
           </div>
           {user && (
             <div className="text-right text-[10px]">
@@ -501,12 +507,12 @@ export default function MapPage() {
                 className="flex flex-1 items-center gap-4 text-left"
               >
                 <div
-                  className={`w-10 h-10 rounded-2xl flex items-center justify-center text-base shadow-lg transition-transform group-hover:scale-110 duration-300 ${item.type === 'lost'
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center text-base shadow-lg transition-transform group-hover:scale-110 duration-300 ${item.type?.toLowerCase() === 'lost'
                     ? 'bg-gradient-to-br from-rose-500 to-red-600 shadow-rose-500/20 text-white'
                     : 'bg-gradient-to-br from-emerald-400 to-teal-600 shadow-emerald-500/20 text-white'
                     }`}
                 >
-                  {item.type === 'lost' ? '?' : '!'}
+                  {item.type?.toLowerCase() === 'lost' ? '?' : '!'}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
@@ -834,9 +840,9 @@ export default function MapPage() {
                   >
                     {/* ... existing item card content ... */}
                     <div className="flex items-start gap-3">
-                      <div className={`mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center text-xs font-semibold ${item.type === 'lost' || item.type === 'LOST' ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'
+                      <div className={`mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center text-xs font-semibold ${item.type?.toLowerCase() === 'lost' || item.type === 'LOST' ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'
                         }`}>
-                        {item.type === 'lost' || item.type === 'LOST' ? '?' : '!'}
+                        {item.type?.toLowerCase() === 'lost' || item.type === 'LOST' ? '?' : '!'}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">{item.title}</div>

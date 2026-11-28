@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret';
+function secret(){const v=process.env.JWT_SECRET;if((process.env.NODE_ENV==='production'||process.env.VERCEL)&&(!v||v.length<32))throw new Error('JWT_SECRET must have at least 32 characters');return v||'local-development-only-secret';}
 
 export function signToken(user) {
   return jwt.sign(
@@ -10,7 +10,7 @@ export function signToken(user) {
       email: user.email,
       userId: user.userId,
     },
-    JWT_SECRET,
+    secret(),
     { expiresIn: '7d' }
   );
 }
@@ -23,7 +23,7 @@ export async function authRequired(req, res, next) {
     }
 
     const token = authHeader.split(' ')[1];
-    const payload = jwt.verify(token, JWT_SECRET);
+    const payload = jwt.verify(token, secret());
 
     const user = await User.findById(payload.sub);
     if (!user) {

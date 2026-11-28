@@ -5,12 +5,9 @@
   "outputDirectory": "client/dist",
   "rewrites": [
     {
-      "source": "/uploads/:path*",
-      "destination": "/api/uploads/:path*"
-    },
-    {
-      "source": "/:path*",
+      "source": "/((?!api/|assets/).*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "framework": "vite"
 }

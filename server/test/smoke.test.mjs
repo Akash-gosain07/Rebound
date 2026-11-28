@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import app from '../src/app.js';
+import {generateNumericOtp} from '../src/utils/ids.js';
+const server=app.listen(0,'127.0.0.1');
+await once(server,'listening');
+const base='http://127.0.0.1:'+server.address().port;
+test.after(()=>{server.closeAllConnections();return new Promise(resolve=>server.close(resolve));});
+test('health endpoint',async()=>{const r=await fetch(base+'/api/health');assert.equal(r.status,200);assert.equal((await r.json()).app,'rebound');});
+test('unknown API routes return JSON 404',async()=>{const r=await fetch(base+'/api/does-not-exist');assert.equal(r.status,404);assert.match(r.headers.get('content-type'),/json/);});
+test('private chat requires authentication',async()=>{const r=await fetch(base+'/api/chat/example');assert.equal(r.status,401);});
+test('posting and claiming require authentication',async()=>{for(const path of ['/api/items','/api/matches']){const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});assert.equal(r.status,401);}});
+test('invalid signup rejected before DB lookup',async()=>{const r=await fetch(base+'/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});assert.equal(r.status,400);});
+test('OTP has exactly six numeric characters',()=>{for(let i=0;i<50;i++)assert.match(generateNumericOtp(),/^\d{6}$/);});

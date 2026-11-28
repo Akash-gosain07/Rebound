@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { apiRequest } from '../apiClient';
+import { apiRequest, photoSrc } from '../apiClient';
 import { useAuthStore, useToastStore } from '../store';
 
 export default function ItemDetailPage() {
@@ -27,6 +27,8 @@ export default function ItemDetailPage() {
   }, [id, pushToast]);
 
   const handleClaim = async () => {
+    if(!user){navigate('/login');return;}
+    if(!user.isVerified){navigate('/verify',{state:{email:user.email}});return;}
     setCreatingMatch(true);
     try {
       const data = await apiRequest('/api/matches', {
@@ -46,7 +48,7 @@ export default function ItemDetailPage() {
   if (loading) return <div className="p-6 text-sm text-slate-500">Loading item…</div>;
   if (!item) return <div className="p-6 text-sm text-slate-500">Item not found.</div>;
 
-  const creatorVerified = item.createdBy?.isVerified;
+  const creatorVerified = item.reportedBy?.isVerified;
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-8 bg-background">
@@ -65,7 +67,7 @@ export default function ItemDetailPage() {
             <div className="md:w-1/2 bg-slate-100 relative">
               {item.photoUrl ? (
                 <img
-                  src={`${import.meta.env.VITE_API_BASE_URL || ''}${item.photoUrl}`}
+                  src={photoSrc(item.photoUrl)}
                   alt={item.title}
                   className="w-full h-64 md:h-full object-cover"
                 />
@@ -80,10 +82,10 @@ export default function ItemDetailPage() {
                 <div>
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-xs uppercase tracking-wide text-slate-700 font-medium">
                     <span
-                      className={`w-2 h-2 rounded-full ${item.type === 'lost' ? 'bg-danger' : 'bg-success'
+                      className={`w-2 h-2 rounded-full ${item.type?.toLowerCase() === 'lost' ? 'bg-danger' : 'bg-success'
                         }`}
                     />
-                    <span>{item.type === 'lost' ? 'Lost' : 'Found'}</span>
+                    <span>{item.type?.toLowerCase() === 'lost' ? 'Lost' : 'Found'}</span>
                   </div>
                   <h2 className="mt-2 text-xl font-semibold text-slate-900">{item.title}</h2>
                   <div className="text-sm text-slate-600 capitalize">{item.category}</div>
@@ -141,7 +143,7 @@ export default function ItemDetailPage() {
                   disabled={creatingMatch}
                   className="flex-1 inline-flex justify-center items-center gap-2 rounded-full bg-primary hover:bg-primary-dark text-white text-sm font-semibold py-3 shadow-button hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:hover:translate-y-0 active:scale-[0.98]"
                 >
-                  {creatingMatch ? 'Processing…' : (item.type === 'lost' ? 'I found it' : 'This item is mine')}
+                  {creatingMatch ? 'Processing…' : (item.type?.toLowerCase() === 'lost' ? 'I found it' : 'This item is mine')}
                 </button>
                 <button
                   onClick={() =>

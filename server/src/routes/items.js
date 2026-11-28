@@ -1,12 +1,21 @@
 import express from 'express';
 import { Item } from '../models/Item.js';
 import { authRequired } from '../middleware/auth.js';
-import { upload } from '../config/localStorage.js';
+import multer from 'multer';
+import {v2 as cloudinary} from 'cloudinary';
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:3*1024*1024},fileFilter:(req,file,cb)=>{if(!/^image\/(jpeg|png|webp|gif)$/.test(file.mimetype))return cb(Object.assign(new Error('Choose a JPG, PNG, WEBP or GIF image'),{status:400}));cb(null,true);}});
+async function storePhoto(file){
+ if(!file)return null;
+ const {CLOUDINARY_CLOUD_NAME:cloud_name,CLOUDINARY_API_KEY:api_key,CLOUDINARY_API_SECRET:api_secret}=process.env;
+ if(!cloud_name||!api_key||!api_secret)throw Object.assign(new Error('Photo storage is not configured'),{status:503});
+ cloudinary.config({cloud_name,api_key,api_secret});
+ return new Promise((resolve,reject)=>cloudinary.uploader.upload_stream({folder:'rebound/items',resource_type:'image'},(err,result)=>err?reject(err):resolve(result.secure_url)).end(file.buffer));
+}
 import { generateItemId } from '../services/idService.js';
 
 const router = express.Router();
 
-router.post('/', authRequired, upload.single('photo'), async (req, res) => {
+router.post('/', authRequired, (req,res,next)=>req.user.isVerified?next():res.status(403).json({message:'Verify your email before posting'}), upload.single('photo'), async (req, res) => {
   try {
     const { type, title, category, description, location: locationStr } = req.body;
 
@@ -22,17 +31,21 @@ router.post('/', authRequired, upload.single('photo'), async (req, res) => {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
+    const coords=location.coordinates;
+    if(!['lost','found'].includes(String(type).toLowerCase())||!Array.isArray(coords)||coords.length!==2||!coords.every(Number.isFinite)||Math.abs(coords[0])>180||Math.abs(coords[1])>90||typeof title!=='string'||!title.trim()||title.length>120||typeof category!=='string'||category.length>80||(description&&(typeof description!=='string'||description.length>2000)))return res.status(400).json({message:'Invalid report details'});
+    const photoUrl=await storePhoto(req.file);
     const item = await Item.create({
       itemId: generateItemId(category?.toUpperCase() || 'ITEM'),
       type: type.toLowerCase(),
       title,
       category,
       description,
-      photoUrl: req.file ? `/uploads/${req.file.filename}` : null,
+      photoUrl,
+      photos:photoUrl?[photoUrl]:[],
       location: {
         type: 'Point',
         coordinates: location.coordinates,
-        address: location.address || 'Bhubaneswar vicinity',
+        address: typeof location.address==='string'?location.address.slice(0,200):'Location not specified',
       },
       reportedBy: req.user._id, // Updated from postedBy
     });
@@ -40,7 +53,7 @@ router.post('/', authRequired, upload.single('photo'), async (req, res) => {
     return res.status(201).json({ item });
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ message: 'Failed to create item' });
+    return res.status(err.status||500).json({message:err.status?err.message:'Failed to create item'});
   }
 });
 
@@ -53,15 +66,16 @@ router.get('/', async (req, res) => {
       claimedBy: null   // Only show unclaimed items
     };
 
-    if (type) query.type = type;
-    if (category && category !== 'all') query.category = category;
-    if (q) query.title = { $regex: q, $options: 'i' };
+    if(type&&['lost','found'].includes(String(type).toLowerCase()))query.type={$in:[String(type).toLowerCase(),String(type).toUpperCase()]};
+    if (typeof category==='string' && category !== 'all') query.category = category;
+    if(typeof q==='string'&&q.trim())query.title={$regex:q.slice(0,120).replace(/[.*+?^$(){}|[\]\\]/g,'\\$&'),$options:'i'};
 
-    if (lat && lng) {
+    if(lat!==undefined&&lng!==undefined){
+      if(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lng))||Math.abs(Number(lat))>90||Math.abs(Number(lng))>180||!Number.isFinite(Number(radius)))return res.status(400).json({message:'Invalid coordinates'});
       query['location'] = {
         $near: {
           $geometry: { type: 'Point', coordinates: [parseFloat(lng), parseFloat(lat)] },
-          $maxDistance: parseInt(radius, 10),
+          $maxDistance:Math.max(100,Math.min(50000,Math.round(Number(radius)))),
         },
       };
     }

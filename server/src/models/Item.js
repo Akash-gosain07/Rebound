@@ -23,7 +23,6 @@ const itemSchema = new mongoose.Schema(
       },
       coordinates: {
         type: [Number],
-        index: '2dsphere',
       },
       address: { type: String },
     },
@@ -34,5 +33,7 @@ const itemSchema = new mongoose.Schema(
   },
   { timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' } }
 );
+
+itemSchema.index({location:'2dsphere'});
 
 export const Item = mongoose.model('Item', itemSchema);

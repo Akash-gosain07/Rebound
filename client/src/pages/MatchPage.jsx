@@ -41,6 +41,8 @@ export default function MatchPage() {
 
   useEffect(() => {
     loadMatch();
+    const timer=setInterval(loadMatch,10000);
+    return ()=>clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
@@ -300,7 +302,7 @@ export default function MatchPage() {
                           onClick={handleFetchSafeLocations}
                           className="text-xs bg-teal-50 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 px-3 py-1.5 rounded-lg font-medium hover:bg-teal-100 dark:hover:bg-teal-900/50 transition-colors"
                         >
-                          Find Safe Spots
+                          Find listed public places
                         </button>
                       </div>
                     </div>
@@ -340,13 +342,13 @@ export default function MatchPage() {
                       )}
 
                       <button
-                        onClick={handleHandoverToHelpDesk}
+                        disabled title="Requires a verified participating help desk"
                         className={`w-full py-3 rounded-xl border-2 font-medium transition-all flex items-center justify-center gap-2 ${selectedLocation
                           ? 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-800 dark:hover:text-slate-200'
                           : 'border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-600'
                           }`}
                       >
-                        <span>🏛️</span> Hand Over to Help Desk
+                        <span>🏛️</span> Help desk unavailable
                       </button>
                     </div>
                   </div>
@@ -566,7 +568,7 @@ export default function MatchPage() {
           )}
         </div>
       </div>
-      <MatchChat status="active" />
+      <MatchChat matchId={matchId} status={match.status === "RECOVERED" ? "closed" : "active"} />
     </div >
   );
 }
