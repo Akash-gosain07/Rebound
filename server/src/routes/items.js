@@ -15,7 +15,7 @@ import { generateItemId } from '../services/idService.js';
 
 const router = express.Router();
 
-router.post('/', authRequired, upload.single('photo'), async (req, res) => {
+router.post('/', authRequired, (req,res,next)=>req.user.isVerified?next():res.status(403).json({message:'Verify your email before posting'}), upload.single('photo'), async (req, res) => {
   try {
     const { type, title, category, description, location: locationStr } = req.body;
 
@@ -45,7 +45,7 @@ router.post('/', authRequired, upload.single('photo'), async (req, res) => {
       location: {
         type: 'Point',
         coordinates: location.coordinates,
-        address: location.address || 'Bhubaneswar vicinity',
+        address: typeof location.address==='string'?location.address.slice(0,200):'Location not specified',
       },
       reportedBy: req.user._id, // Updated from postedBy
     });
@@ -67,8 +67,8 @@ router.get('/', async (req, res) => {
     };
 
     if(type&&['lost','found'].includes(String(type).toLowerCase()))query.type={$in:[String(type).toLowerCase(),String(type).toUpperCase()]};
-    if (category && category !== 'all') query.category = category;
-    if(typeof q==='string'&&q.trim())query.title={$regex:q.slice(0,120).replace(/[.*+?^$(){}|[\]\\]/g,'\\if (q) query.title = { $regex: q, $options: 'i' };'),$options:'i'};
+    if (typeof category==='string' && category !== 'all') query.category = category;
+    if(typeof q==='string'&&q.trim())query.title={$regex:q.slice(0,120).replace(/[.*+?^$(){}|[\]\\]/g,'\\$&'),$options:'i'};
 
     if(lat!==undefined&&lng!==undefined){
       if(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lng))||Math.abs(Number(lat))>90||Math.abs(Number(lng))>180||!Number.isFinite(Number(radius)))return res.status(400).json({message:'Invalid coordinates'});
