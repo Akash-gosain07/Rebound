@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { apiRequest } from '../apiClient';
+import { apiRequest, photoSrc } from '../apiClient';
 import { useAuthStore, useToastStore } from '../store';
 
 export default function ItemDetailPage() {
@@ -65,7 +65,7 @@ export default function ItemDetailPage() {
             <div className="md:w-1/2 bg-slate-100 relative">
               {item.photoUrl ? (
                 <img
-                  src={`${import.meta.env.VITE_API_BASE_URL || ''}${item.photoUrl}`}
+                  src={photoSrc(item.photoUrl)}
                   alt={item.title}
                   className="w-full h-64 md:h-full object-cover"
                 />
