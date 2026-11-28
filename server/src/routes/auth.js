@@ -10,7 +10,7 @@ import {signToken,authRequired} from '../middleware/auth.js';
 import {otpLimiter} from '../middleware/otpRateLimit.js';
 const router=express.Router();
 const emailOf=v=>typeof v==='string'?v.trim().toLowerCase():'';
-const publicUser=u=>({userId:u.userId,fullName:u.fullName,email:u.email,phone:u.phone,isVerified:u.isVerified,createdAt:u.createdAt});
+const publicUser=u=>({userId:u.userId,fullName:u.fullName,email:u.email,phone:u.phone,isVerified:u.isVerified,createdAt:u.createdAt,points:u.points||0,rating:u.rating||0,reviewCount:u.reviewCount||0});
 async function sendCode(user){
  const {SMTP_HOST,SMTP_PORT,SMTP_USER,SMTP_PASS,SMTP_FROM}=process.env;
  const {code,otpHash}=await createHashedOtp();
