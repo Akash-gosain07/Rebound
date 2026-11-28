@@ -18,7 +18,8 @@ const __dirname = path.dirname(__filename);
 
 function buildAllowedOrigins() {
   const configuredOrigins = [
-    process.env.CLIENT_URL,
+    ...(process.env.CLIENT_URL||'').split(',').map(v=>v.trim()).filter(Boolean),
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://'+process.env.VERCEL_PROJECT_PRODUCTION_URL : null,
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null
   ].filter(Boolean);
 
@@ -27,6 +28,8 @@ function buildAllowedOrigins() {
 
 export function createApp() {
   const app = express();
+  app.disable('x-powered-by');
+  if(process.env.VERCEL)app.set('trust proxy',1);
   const allowedOrigins = buildAllowedOrigins();
 
   app.use(
@@ -66,6 +69,7 @@ export function createApp() {
   app.use('/api/admin', adminRoutes);
   app.use('/api/chat', chatRoutes);
 
+  app.use('/api',(_req,res)=>res.status(404).json({message:'API route not found'}));
   app.use(errorHandler);
 
   return app;
