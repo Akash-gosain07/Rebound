@@ -10,15 +10,24 @@ export default function ProfilePage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const load = async () => {
+    let active=true,pending=false;
+    const load = async (silent=false) => {
+      if(!active||pending||(silent&&document.visibilityState==='hidden'))return;
+      const token=useAuthStore.getState().token;
+      if(!token)return;
+      pending=true;
       try {
         const data = await apiRequest('/api/auth/me');
-        setAuth({ user: data.user, token: useAuthStore.getState().token });
+        if(active&&useAuthStore.getState().token===token)setAuth({user:data.user,token});
       } catch (err) {
-        pushToast({ type: 'error', message: err.message });
-      }
+        if(active&&!silent)pushToast({ type: 'error', message: err.message });
+      }finally{pending=false;}
     };
     load();
+    const refresh=()=>load(true);
+    const poll=setInterval(refresh,15000);
+    window.addEventListener('focus',refresh);
+    return ()=>{active=false;clearInterval(poll);window.removeEventListener('focus',refresh);};
   }, [pushToast, setAuth]);
 
   if (!user) return <div className="p-6 text-sm text-slate-500">Loading profile…</div>;
