@@ -18,6 +18,7 @@ const __dirname = path.dirname(__filename);
 
 function buildAllowedOrigins() {
   const configuredOrigins = [
+    'https://rebound-tau-dun.vercel.app',
     ...(process.env.CLIENT_URL||'').split(',').map(v=>v.trim()).filter(Boolean),
     process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://'+process.env.VERCEL_PROJECT_PRODUCTION_URL : null,
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null
@@ -51,6 +52,7 @@ export function createApp() {
     })
   );
 
+  app.use('/api', (_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
   app.use(express.json({ limit: '10mb' }));
 
   const uploadsPath = path.join(__dirname, '../uploads');
