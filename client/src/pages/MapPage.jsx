@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { apiRequest } from '../apiClient';
+import { apiRequest, API_BASE_URL, photoSrc } from '../apiClient';
 import { useAuthStore, useMapStore, useToastStore } from '../store';
 import { TrackingModal } from '../components/TrackingModal';
 
@@ -203,6 +203,7 @@ export default function MapPage() {
   const handleReport = async (e) => {
     e.preventDefault();
     if (!user) { navigate('/login'); return; }
+    if(!user.isVerified){navigate('/verify',{state:{email:user.email}});return;}
     if (selectedPhoto?.size > 3 * 1024 * 1024) { pushToast({type:'error',message:'Choose an image smaller than 3 MB.'}); return; }
     if (!selectedLocation) {
       pushToast({ type: 'error', message: 'Click on the map to choose a spot first.' });
@@ -230,7 +231,7 @@ export default function MapPage() {
         formData.append('photo', selectedPhoto);
       }
 
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || ''}/api/items`, {
+      const res = await fetch(`${API_BASE_URL}/api/items`, {
         method: 'POST',
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
