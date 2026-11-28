@@ -1,0 +1,22 @@
+name: Rebound release checks
+on:
+  push:
+    branches: [main, rebound-v2-product-refresh]
+  pull_request:
+    branches: [main]
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm --prefix client install --no-audit --no-fund
+      - run: npm --prefix server install --no-audit --no-fund
+      - run: npm run build
+      - run: find server/src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: node --check 'api/[...path].mjs'
+      - run: node --test server/test/smoke.test.mjs
