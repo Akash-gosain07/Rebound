@@ -82,3 +82,11 @@ npm run dev
 ## 🤝 Contributing
 
 Contributions are welcome! Please fork the repository and submit a pull request, do give us insights to make it better, working to built a new world.
+
+
+## V2 release and deployment
+Use Vercel project root = repository root, framework Vite, Node 22, build command npm run build, output client/dist. Leave VITE_API_BASE_URL unset for same-origin deployment. Configure MONGO_URI, JWT_SECRET (32+ characters), CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM in Vercel environment settings. GOOGLE_CLIENT_ID and VITE_GOOGLE_CLIENT_ID are optional and require authorized origins. PUBLIC_MEETUP_POINTS is optional JSON array of real operator-confirmed public places with label, lat, lng, address. Do not invent coordinates. CLIENT_URL is optional comma-separated allowed frontend origins.
+
+Preview acceptance: /api/health and /api/items must return JSON; refresh /map; verify signup and resend with a real mailbox; report with a photo and reload; use two verified accounts for claim, location proposal, confirmation, chat, OTP and recovery; verify a third account cannot read the match. Help-desk custody is intentionally unavailable until independent staff authorization is implemented. Chat uses REST polling rather than a persistent Vercel WebSocket.
+
+CI: .github/workflows/rebound-ci.yml builds the app and runs API smoke tests. These are not a replacement for database-backed acceptance tests. Do not promote a failed preview to production. Rotate previously committed secrets; do not paste them into chat or commit them. Existing disk-stored image URLs may require migration.
